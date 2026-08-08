@@ -2,120 +2,413 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>لوحة الرسم البيضاء</title>
-    <!-- مكتبة تلغرام الأساسية للـ Web App -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Studio Draw Pro</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; }
-        body { 
-            margin: 0; 
-            padding: 10px; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            background-color: #f0f2f5; 
-            font-family: system-ui, -apple-system, sans-serif;
-            touch-action: none;
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.85);
+            --accent-color: #6366f1;
+            --accent-hover: #4f46e5;
+            --text-color: #f8fafc;
+            --border-color: #334155;
         }
-        h3 { margin: 5px 0 10px 0; color: #333; }
-        .toolbar { 
-            display: flex; 
-            gap: 10px; 
-            align-items: center; 
-            background: #fff; 
-            padding: 8px 15px; 
-            border-radius: 12px; 
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            margin-bottom: 10px;
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 10px;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* الهيدر العلوي */
+        .app-header {
             width: 100%;
-            max-width: 360px;
+            max-width: 450px;
+            display: flex;
             justify-content: space-between;
+            align-items: center;
+            padding: 8px 15px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            margin-bottom: 8px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
         }
-        input[type="color"] { 
-            border: none; 
-            width: 35px; 
-            height: 35px; 
-            border-radius: 50%; 
-            cursor: pointer; 
+
+        .app-title {
+            font-size: 16px;
+            font-weight: 800;
+            background: linear-gradient(45deg, #a855f7, #6366f1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn {
+            background: #334155;
+            color: var(--text-color);
+            border: none;
+            padding: 8px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn:active { transform: scale(0.95); }
+        .btn-primary { background: linear-gradient(135deg, #6366f1, #a855f7); }
+        .btn-danger { background: #ef4444; }
+
+        /* منطقة الرسم وشريط الأدوات */
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 450px;
+            gap: 8px;
+            flex: 1;
+        }
+
+        /* شريط اختيار الأدوات الفائقة */
+        .tools-bar {
+            display: flex;
+            justify-content: space-around;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            border-radius: 16px;
+        }
+
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tool-btn.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: #818cf8;
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
+        }
+
+        /* خيارات التحكم (الحجم والشفافية) */
+        .controls-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 10px 15px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .slider-group label { width: 60px; }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-color);
+            height: 5px;
+            border-radius: 5px;
+        }
+
+        /* لوحة الألوان */
+        .color-palette {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .color-dot {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 2px solid #334155;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.2s;
+        }
+
+        .color-dot.active {
+            transform: scale(1.2);
+            border-color: white;
+        }
+
+        #customColor {
+            width: 30px;
+            height: 30px;
+            border: none;
+            border-radius: 50%;
             background: none;
+            cursor: pointer;
         }
-        input[type="range"] { width: 80px; }
-        button { 
-            padding: 8px 12px; 
-            font-size: 13px; 
-            font-weight: bold;
-            border: none; 
-            border-radius: 8px; 
-            cursor: pointer; 
+
+        /* اللوحة الرئيسية للرسم */
+        .canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        .btn-clear { background: #ff4d4f; color: white; }
-        .btn-send { background: #22c55e; color: white; }
-        canvas { 
-            background: #ffffff; 
-            border-radius: 12px; 
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
-            touch-action: none; 
-            cursor: crosshair; 
+
+        canvas {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+            touch-action: none;
+            max-width: 100%;
+            max-height: 100%;
         }
     </style>
 </head>
 <body>
 
-    <h3>🎨 تطبيق الرسم</h3>
-
-    <div class="toolbar">
-        <input type="color" id="colorPicker" value="#000000">
-        <input type="range" id="brushSize" min="1" max="20" value="5">
-        <button class="btn-clear" onclick="clearCanvas()">مسح</button>
-        <button class="btn-send" onclick="sendDrawing()">حفظ وإرسال 📤</button>
+    <!-- الهيدر -->
+    <div class="app-header">
+        <div class="app-title">
+            <i class="fa-solid fa-palette"></i> Studio Draw
+        </div>
+        <div class="action-btns">
+            <button class="btn" onclick="undo()"><i class="fa-solid fa-rotate-left"></i></button>
+            <button class="btn btn-danger" onclick="clearCanvas()"><i class="fa-solid fa-trash"></i></button>
+            <button class="btn btn-primary" onclick="sendToBot()"><i class="fa-solid fa-paper-plane"></i> حفظ</button>
+        </div>
     </div>
 
-    <canvas id="paintCanvas" width="340" height="450"></canvas>
+    <div class="workspace">
+        <!-- شريط الأقلام والأدوات -->
+        <div class="tools-bar">
+            <button class="tool-btn active" onclick="setTool('pencil')" title="قلم"><i class="fa-solid fa-pen"></i></button>
+            <button class="tool-btn" onclick="setTool('brush')" title="فرشاة زيتية"><i class="fa-solid fa-paint-brush"></i></button>
+            <button class="tool-btn" onclick="setTool('spray')" title="بخاخ"><i class="fa-solid fa-spray-can"></i></button>
+            <button class="tool-btn" onclick="setTool('eraser')" title="ممحاة احترافية"><i class="fa-solid fa-eraser"></i></button>
+            <button class="tool-btn" onclick="setTool('line')" title="خط مستقيم"><i class="fa-solid fa-slash"></i></button>
+            <button class="tool-btn" onclick="setTool('rect')" title="مستطيل"><i class="fa-regular fa-square"></i></button>
+            <button class="tool-btn" onclick="setTool('circle')" title="دائرة"><i class="fa-regular fa-circle"></i></button>
+        </div>
+
+        <!-- أشرطة التحكم بالفرشاة والشفافية -->
+        <div class="controls-panel">
+            <div class="slider-group">
+                <label>الحجم</label>
+                <input type="range" id="sizeRange" min="1" max="50" value="5">
+                <span id="sizeVal">5px</span>
+            </div>
+            <div class="slider-group">
+                <label>الشفافية</label>
+                <input type="range" id="opacityRange" min="0.1" max="1" step="0.05" value="1">
+                <span id="opacityVal">100%</span>
+            </div>
+            <!-- الألوان -->
+            <div class="color-palette">
+                <input type="color" id="customColor" value="#000000" onchange="setColor(this.value)">
+                <div class="color-dot active" style="background: #000000;" onclick="setColor('#000000', this)"></div>
+                <div class="color-dot" style="background: #ef4444;" onclick="setColor('#ef4444', this)"></div>
+                <div class="color-dot" style="background: #f97316;" onclick="setColor('#f97316', this)"></div>
+                <div class="color-dot" style="background: #eab308;" onclick="setColor('#eab308', this)"></div>
+                <div class="color-dot" style="background: #22c55e;" onclick="setColor('#22c55e', this)"></div>
+                <div class="color-dot" style="background: #06b6d4;" onclick="setColor('#06b6d4', this)"></div>
+                <div class="color-dot" style="background: #3b82f6;" onclick="setColor('#3b82f6', this)"></div>
+                <div class="color-dot" style="background: #a855f7;" onclick="setColor('#a855f7', this)"></div>
+                <div class="color-dot" style="background: #ffffff;" onclick="setColor('#ffffff', this)"></div>
+            </div>
+        </div>
+
+        <!-- منطقة لوحة الرسم -->
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+    </div>
 
     <script>
-        // تهيئة واجهة تلغرام
         const tg = window.Telegram.WebApp;
-        tg.expand(); // توسيع النافذة لتملأ الشاشة
+        tg.expand();
 
-        const canvas = document.getElementById('paintCanvas');
+        const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
-        let painting = false;
+        
+        // تعديل حجم اللوحة ليتناسب مع الهاتف بوضوح العالي
+        canvas.width = 360;
+        canvas.height = 420;
 
-        function startPosition(e) { painting = true; draw(e); }
-        function finishedPosition() { painting = false; ctx.beginPath(); }
+        let currentTool = 'pencil';
+        let currentColor = '#000000';
+        let currentSize = 5;
+        let currentOpacity = 1;
+        let isDrawing = false;
+        let startX, startY;
+        let snapshot;
 
-        function draw(e) {
-            if (!painting) return;
-            ctx.lineWidth = document.getElementById('brushSize').value;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = document.getElementById('colorPicker').value;
+        let undoStack = [];
 
+        // حفظ الحالة للتراجع
+        function saveState() {
+            if (undoStack.length > 15) undoStack.shift();
+            undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        }
+
+        saveState(); // أول حفظ للوحة بيضاء
+
+        function undo() {
+            if (undoStack.length > 1) {
+                undoStack.pop();
+                ctx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+            }
+        }
+
+        // اختيار الأدوات
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+        }
+
+        function setColor(color, el) {
+            currentColor = color;
+            if (el) {
+                document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+                el.classList.add('active');
+            }
+        }
+
+        // تحكم بالحجم والشفافية
+        document.getElementById('sizeRange').oninput = function() {
+            currentSize = this.value;
+            document.getElementById('sizeVal').innerText = this.value + 'px';
+        };
+
+        document.getElementById('opacityRange').oninput = function() {
+            currentOpacity = this.value;
+            document.getElementById('opacityVal').innerText = Math.round(this.value * 100) + '%';
+        };
+
+        // أحداث الرسم
+        function startDraw(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            startX = (e.clientX || e.touches[0].clientX) - rect.left;
+            startY = (e.clientY || e.touches[0].clientY) - rect.top;
+
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.globalAlpha = currentOpacity;
+            
+            snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawing(e) {
+            if (!isDrawing) return;
             const rect = canvas.getBoundingClientRect();
             const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
             const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
 
-            ctx.lineTo(x, y);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(x, y);
+            ctx.lineWidth = currentSize;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (currentTool === 'pencil' || currentTool === 'brush') {
+                ctx.strokeStyle = currentColor;
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            } else if (currentTool === 'eraser') {
+                // ممحاة بتداريج وتدرج شفافية
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            } else if (currentTool === 'spray') {
+                ctx.fillStyle = currentColor;
+                for (let i = 0; i < 15; i++) {
+                    let offsetX = (Math.random() - 0.5) * currentSize * 2;
+                    let offsetY = (Math.random() - 0.5) * currentSize * 2;
+                    ctx.fillRect(x + offsetX, y + offsetY, 1, 1);
+                }
+            } else if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'circle') {
+                ctx.putImageData(snapshot, 0, 0);
+                ctx.strokeStyle = currentColor;
+                ctx.beginPath();
+                if (currentTool === 'line') {
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(x, y);
+                } else if (currentTool === 'rect') {
+                    ctx.strokeRect(startX, startY, x - startX, y - startY);
+                } else if (currentTool === 'circle') {
+                    let radius = Math.sqrt(Math.pow(startX - x, 2) + Math.pow(startY - y, 2));
+                    ctx.arc(startX, startY, radius, 0, 2 * Math.PI);
+                }
+                ctx.stroke();
+            }
         }
 
-        // مستشعرات الماوس واللمس للهاتف
-        canvas.addEventListener('mousedown', startPosition);
-        canvas.addEventListener('mouseup', finishedPosition);
-        canvas.addEventListener('mousemove', draw);
-
-        canvas.addEventListener('touchstart', startPosition);
-        canvas.addEventListener('touchend', finishedPosition);
-        canvas.addEventListener('touchmove', draw);
-
-        function clearCanvas() { 
-            ctx.clearRect(0, 0, canvas.width, canvas.height); 
+        function stopDraw() {
+            if (isDrawing) {
+                isDrawing = false;
+                saveState();
+            }
         }
 
-        // إرسال كود الصورة بصيغة Base64 إلى البوت
-        function sendDrawing() {
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', drawing);
+        canvas.addEventListener('mouseup', stopDraw);
+
+        canvas.addEventListener('touchstart', startDraw);
+        canvas.addEventListener('touchmove', drawing);
+        canvas.addEventListener('touchend', stopDraw);
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            saveState();
+        }
+
+        function sendToBot() {
             const dataURL = canvas.toDataURL('image/png');
             tg.sendData(dataURL);
         }
