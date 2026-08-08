@@ -17,6 +17,7 @@
             --accent-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
             --text-primary: #f8fafc;
             --text-secondary: #94a3b8;
+            --text-muted: #64748b;
             --border-color: #334155;
             --shadow-heavy: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
             --radius-lg: 20px;
@@ -111,6 +112,8 @@
             background: var(--bg-secondary);
             color: var(--text-primary);
             min-width: 36px;
+            position: relative;
+            overflow: hidden;
         }
 
         .btn:active {
@@ -123,9 +126,21 @@
             box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
         }
 
-        .btn-primary:hover {
+        .btn-primary:hover:not(:disabled) {
             box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
             transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: white;
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.35);
         }
 
         .btn-danger {
@@ -145,6 +160,60 @@
         .btn-icon:hover {
             background: var(--bg-panel);
             border-color: var(--border-color);
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: var(--bg-panel);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-heavy);
+            z-index: 9999;
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            max-width: 90%;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success {
+            border-color: #22c55e;
+        }
+
+        .toast.error {
+            border-color: #ef4444;
+        }
+
+        .toast.info {
+            border-color: #3b82f6;
         }
 
         /* Workspace */
@@ -367,6 +436,12 @@
 </head>
 <body>
 
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="fas fa-check-circle" style="font-size: 20px;"></i>
+        <span id="toastMessage">تم الإرسال بنجاح</span>
+    </div>
+
     <div class="app-container">
         <!-- Header -->
         <header class="app-header">
@@ -452,7 +527,11 @@
                 DEFAULT_COLOR: '#000000',
                 DEFAULT_SIZE: 5,
                 DEFAULT_OPACITY: 1,
-                COLORS: ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ffffff']
+                COLORS: ['#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ffffff'],
+                // 🔐 BOT CONFIGURATION - Update these with your bot details
+                BOT_TOKEN: 'YOUR_BOT_TOKEN_HERE', // استبدل بـ توكن البوت الخاص بك
+                BOT_CHAT_ID: 'YOUR_CHAT_ID_HERE', // استبدل بـ معرف الدردشة
+                API_URL: 'https://api.telegram.org/bot'
             };
 
             // State object - single source of truth
@@ -466,7 +545,8 @@
                 startY: 0,
                 snapshot: null,
                 undoStack: [],
-                isTouchDevice: false
+                isTouchDevice: false,
+                isSending: false
             };
 
             // ============================================================
@@ -488,19 +568,60 @@
             const undoBtn = document.getElementById('undoBtn');
             const clearBtn = document.getElementById('clearBtn');
             const sendBtn = document.getElementById('sendBtn');
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
 
             // ============================================================
-            // 3. CANVAS INITIALIZATION
+            // 3. TOAST NOTIFICATION SYSTEM
+            // ============================================================
+            
+            let toastTimeout = null;
+
+            function showToast(message, type = 'success') {
+                // Clear existing timeout
+                if (toastTimeout) {
+                    clearTimeout(toastTimeout);
+                    toast.classList.remove('show');
+                }
+
+                // Set message and type
+                toastMessage.textContent = message;
+                toast.className = 'toast ' + type;
+                
+                // Set icon
+                const icon = toast.querySelector('i');
+                if (type === 'success') {
+                    icon.className = 'fas fa-check-circle';
+                    icon.style.color = '#22c55e';
+                } else if (type === 'error') {
+                    icon.className = 'fas fa-exclamation-circle';
+                    icon.style.color = '#ef4444';
+                } else {
+                    icon.className = 'fas fa-info-circle';
+                    icon.style.color = '#3b82f6';
+                }
+
+                // Show toast
+                requestAnimationFrame(() => {
+                    toast.classList.add('show');
+                });
+
+                // Auto hide after 3 seconds
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+
+            // ============================================================
+            // 4. CANVAS INITIALIZATION
             // ============================================================
             
             function initCanvas() {
-                // Use container dimensions for responsive sizing
                 const containerRect = canvasContainer.getBoundingClientRect();
-                const padding = 24; // padding from container
+                const padding = 24;
                 const maxWidth = containerRect.width - padding;
                 const maxHeight = containerRect.height - padding;
                 
-                // Maintain aspect ratio
                 const aspectRatio = CONFIG.CANVAS_WIDTH / CONFIG.CANVAS_HEIGHT;
                 let displayWidth = maxWidth;
                 let displayHeight = displayWidth / aspectRatio;
@@ -513,20 +634,17 @@
                 canvas.style.width = displayWidth + 'px';
                 canvas.style.height = displayHeight + 'px';
                 
-                // Set actual canvas resolution
                 canvas.width = CONFIG.CANVAS_WIDTH;
                 canvas.height = CONFIG.CANVAS_HEIGHT;
                 
-                // Fill with white
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 
-                // Save initial state
                 saveState();
             }
 
             // ============================================================
-            // 4. STATE MANAGEMENT (Undo/Redo)
+            // 5. STATE MANAGEMENT (Undo)
             // ============================================================
             
             function saveState() {
@@ -541,38 +659,38 @@
                     state.undoStack.pop();
                     const imageData = state.undoStack[state.undoStack.length - 1];
                     ctx.putImageData(imageData, 0, 0);
+                    showToast('تم التراجع عن آخر عملية', 'info');
+                } else {
+                    showToast('لا توجد عمليات للتراجع عنها', 'info');
                 }
             }
 
             // ============================================================
-            // 5. TOOL MANAGEMENT
+            // 6. TOOL MANAGEMENT
             // ============================================================
             
             function setTool(tool) {
                 if (!CONFIG.TOOLS.includes(tool)) return;
                 state.tool = tool;
                 
-                // Update UI
                 toolBtns.forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.tool === tool);
                 });
             }
 
             // ============================================================
-            // 6. COLOR MANAGEMENT
+            // 7. COLOR MANAGEMENT
             // ============================================================
             
             function setColor(color, element) {
                 state.color = color;
                 customColorInput.value = color;
                 
-                // Update active dot
                 colorDots.forEach(dot => {
                     const isActive = dot.dataset.color === color;
                     dot.classList.toggle('active', isActive);
                 });
                 
-                // If no dot matches, activate custom color indicator
                 if (element && element.classList) {
                     colorDots.forEach(d => d.classList.remove('active'));
                     element.classList.add('active');
@@ -580,7 +698,7 @@
             }
 
             // ============================================================
-            // 7. DRAWING ENGINE
+            // 8. DRAWING ENGINE
             // ============================================================
             
             function getCanvasCoords(e) {
@@ -588,7 +706,6 @@
                 const clientX = e.clientX || (e.touches && e.touches[0].clientX);
                 const clientY = e.clientY || (e.touches && e.touches[0].clientY);
                 
-                // Scale coordinates from display to canvas resolution
                 const scaleX = canvas.width / rect.width;
                 const scaleY = canvas.height / rect.height;
                 
@@ -606,7 +723,6 @@
                 state.startX = coords.x;
                 state.startY = coords.y;
                 
-                // Save snapshot for shape tools
                 state.snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 
                 ctx.beginPath();
@@ -616,7 +732,6 @@
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
                 
-                // For pencil and brush, draw a dot on click
                 if (state.tool === 'pencil' || state.tool === 'brush') {
                     ctx.strokeStyle = state.color;
                     ctx.lineTo(state.startX, state.startY);
@@ -666,7 +781,6 @@
                     case 'line':
                     case 'rect':
                     case 'circle': {
-                        // Restore snapshot for clean shape drawing
                         ctx.putImageData(state.snapshot, 0, 0);
                         ctx.strokeStyle = state.color;
                         ctx.lineWidth = state.size;
@@ -701,39 +815,80 @@
             }
 
             // ============================================================
-            // 8. CLEAR CANVAS
+            // 9. CLEAR CANVAS
             // ============================================================
             
             function clearCanvas() {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                saveState();
-            }
-
-            // ============================================================
-            // 9. SEND TO TELEGRAM
-            // ============================================================
-            
-            function sendToTelegram() {
-                try {
-                    const dataURL = canvas.toDataURL('image/png');
-                    const tg = window.Telegram.WebApp;
-                    tg.sendData(dataURL);
-                } catch (error) {
-                    console.error('Failed to send data:', error);
-                    // Fallback: copy to clipboard
-                    canvas.toBlob((blob) => {
-                        navigator.clipboard.write([
-                            new ClipboardItem({
-                                'image/png': blob
-                            })
-                        ]);
-                    });
+                if (state.undoStack.length > 0) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    saveState();
+                    showToast('تم مسح اللوحة', 'info');
                 }
             }
 
             // ============================================================
-            // 10. EVENT BINDING
+            // 10. SEND TO TELEGRAM BOT VIA TOKEN
+            // ============================================================
+            
+            async function sendToTelegramBot() {
+                // Check if already sending
+                if (state.isSending) {
+                    showToast('جاري الإرسال... انتظر قليلاً', 'info');
+                    return;
+                }
+
+                // Check bot configuration
+                if (CONFIG.BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || CONFIG.BOT_CHAT_ID === 'YOUR_CHAT_ID_HERE') {
+                    showToast('⚠️ يرجى تكوين البوت أولاً (توكن ومعرف)', 'error');
+                    return;
+                }
+
+                try {
+                    state.isSending = true;
+                    sendBtn.disabled = true;
+                    sendBtn.innerHTML = '<span class="spinner"></span> جاري الإرسال...';
+
+                    // Convert canvas to blob
+                    const blob = await new Promise(resolve => {
+                        canvas.toBlob(resolve, 'image/png');
+                    });
+
+                    // Create form data
+                    const formData = new FormData();
+                    formData.append('chat_id', CONFIG.BOT_CHAT_ID);
+                    formData.append('photo', blob, 'drawing.png');
+
+                    // Send to Telegram Bot API
+                    const response = await fetch(
+                        `${CONFIG.API_URL}${CONFIG.BOT_TOKEN}/sendPhoto`,
+                        {
+                            method: 'POST',
+                            body: formData
+                        }
+                    );
+
+                    const result = await response.json();
+
+                    if (result.ok) {
+                        showToast('✅ تم إرسال الرسمة إلى البوت بنجاح!', 'success');
+                    } else {
+                        console.error('Telegram API Error:', result);
+                        showToast(`❌ فشل الإرسال: ${result.description || 'خطأ غير معروف'}`, 'error');
+                    }
+
+                } catch (error) {
+                    console.error('Send error:', error);
+                    showToast('❌ حدث خطأ أثناء الإرسال. تحقق من اتصالك بالإنترنت', 'error');
+                } finally {
+                    state.isSending = false;
+                    sendBtn.disabled = false;
+                    sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> حفظ';
+                }
+            }
+
+            // ============================================================
+            // 11. EVENT BINDING
             // ============================================================
             
             // Mouse events
@@ -782,7 +937,7 @@
             // Buttons
             undoBtn.addEventListener('click', undo);
             clearBtn.addEventListener('click', clearCanvas);
-            sendBtn.addEventListener('click', sendToTelegram);
+            sendBtn.addEventListener('click', sendToTelegramBot);
 
             // Keyboard shortcuts
             document.addEventListener('keydown', (e) => {
@@ -791,19 +946,23 @@
                     undo();
                 }
                 if (e.key === 'Delete' || e.key === 'Backspace') {
+                    e.preventDefault();
                     clearCanvas();
+                }
+                if (e.ctrlKey && e.key === 's') {
+                    e.preventDefault();
+                    sendToTelegramBot();
                 }
             });
 
             // ============================================================
-            // 11. RESPONSIVE & RESIZE HANDLING
+            // 12. RESPONSIVE & RESIZE HANDLING
             // ============================================================
             
             let resizeTimeout;
             function handleResize() {
                 clearTimeout(resizeTimeout);
                 resizeTimeout = setTimeout(() => {
-                    // Save current drawing
                     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                     initCanvas();
                     ctx.putImageData(imageData, 0, 0);
@@ -813,7 +972,7 @@
             window.addEventListener('resize', handleResize);
 
             // ============================================================
-            // 12. INITIALIZATION
+            // 13. INITIALIZATION
             // ============================================================
             
             // Initialize Telegram WebApp
@@ -836,20 +995,33 @@
             // Initialize canvas
             initCanvas();
 
+            // Show setup instructions if bot not configured
+            if (CONFIG.BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || CONFIG.BOT_CHAT_ID === 'YOUR_CHAT_ID_HERE') {
+                setTimeout(() => {
+                    showToast('⚙️ قم بتعيين توكن البوت ومعرف الدردشة في الكود', 'info');
+                }, 1000);
+            }
+
             // Log startup
             console.log('[Studio Draw Pro] Initialized successfully');
             console.log('[Studio Draw Pro] Touch device:', state.isTouchDevice);
+            console.log('[Studio Draw Pro] Bot configured:', 
+                CONFIG.BOT_TOKEN !== '8983122821:AAEVYW5EnhUAT2Q_HpOAO4E7q2PW31Jt4mE' && 
+                CONFIG.BOT_CHAT_ID !== '8350240713'
+            );
 
             // Expose API for external use
             window.__studioDraw = {
                 state,
                 undo,
                 clearCanvas,
-                sendToTelegram,
+                sendToTelegramBot,
                 setTool,
                 setColor,
                 canvas,
-                ctx
+                ctx,
+                CONFIG,
+                showToast
             };
 
         })();
