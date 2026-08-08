@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة الرسم البيضاء</title>
+    <!-- مكتبة تلغرام الأساسية للـ Web App -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background-color: #f0f2f5; 
+            font-family: system-ui, -apple-system, sans-serif;
+            touch-action: none;
+        }
+        h3 { margin: 5px 0 10px 0; color: #333; }
+        .toolbar { 
+            display: flex; 
+            gap: 10px; 
+            align-items: center; 
+            background: #fff; 
+            padding: 8px 15px; 
+            border-radius: 12px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            width: 100%;
+            max-width: 360px;
+            justify-content: space-between;
+        }
+        input[type="color"] { 
+            border: none; 
+            width: 35px; 
+            height: 35px; 
+            border-radius: 50%; 
+            cursor: pointer; 
+            background: none;
+        }
+        input[type="range"] { width: 80px; }
+        button { 
+            padding: 8px 12px; 
+            font-size: 13px; 
+            font-weight: bold;
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+        }
+        .btn-clear { background: #ff4d4f; color: white; }
+        .btn-send { background: #22c55e; color: white; }
+        canvas { 
+            background: #ffffff; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
+            touch-action: none; 
+            cursor: crosshair; 
+        }
+    </style>
+</head>
+<body>
+
+    <h3>🎨 تطبيق الرسم</h3>
+
+    <div class="toolbar">
+        <input type="color" id="colorPicker" value="#000000">
+        <input type="range" id="brushSize" min="1" max="20" value="5">
+        <button class="btn-clear" onclick="clearCanvas()">مسح</button>
+        <button class="btn-send" onclick="sendDrawing()">حفظ وإرسال 📤</button>
+    </div>
+
+    <canvas id="paintCanvas" width="340" height="450"></canvas>
+
+    <script>
+        // تهيئة واجهة تلغرام
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // توسيع النافذة لتملأ الشاشة
+
+        const canvas = document.getElementById('paintCanvas');
+        const ctx = canvas.getContext('2d');
+        let painting = false;
+
+        function startPosition(e) { painting = true; draw(e); }
+        function finishedPosition() { painting = false; ctx.beginPath(); }
+
+        function draw(e) {
+            if (!painting) return;
+            ctx.lineWidth = document.getElementById('brushSize').value;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = document.getElementById('colorPicker').value;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+            const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        // مستشعرات الماوس واللمس للهاتف
+        canvas.addEventListener('mousedown', startPosition);
+        canvas.addEventListener('mouseup', finishedPosition);
+        canvas.addEventListener('mousemove', draw);
+
+        canvas.addEventListener('touchstart', startPosition);
+        canvas.addEventListener('touchend', finishedPosition);
+        canvas.addEventListener('touchmove', draw);
+
+        function clearCanvas() { 
+            ctx.clearRect(0, 0, canvas.width, canvas.height); 
+        }
+
+        // إرسال كود الصورة بصيغة Base64 إلى البوت
+        function sendDrawing() {
+            const dataURL = canvas.toDataURL('image/png');
+            tg.sendData(dataURL);
+        }
+    </script>
+</body>
+</html>
